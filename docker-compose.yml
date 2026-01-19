@@ -1,0 +1,244 @@
+version: "3.8"
+
+services:
+  # ==================== БАЗА ДАННЫХ ====================
+  
+  db:
+    image: postgres:16-alpine
+    container_name: coffee_db
+    restart: always
+    environment:
+      POSTGRES_DB: coffee_db
+      POSTGRES_USER: coffee_user
+      POSTGRES_PASSWORD: coffee_pass
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U coffee_user -d coffee_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - coffee_network
+
+  postgres_exporter:
+    image: prometheuscommunity/postgres-exporter
+    container_name: coffee_postgres_exporter
+    environment:
+      DATA_SOURCE_NAME: "postgresql://coffee_user:coffee_pass@db:5432/coffee_db?sslmode=disable"
+    ports:
+      - "9187:9187"
+    depends_on:
+      - db
+    networks:
+      - coffee_network
+
+      
+  # ==================== RABBITMQ (Брокер сообщений) ====================
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    container_name: coffee_rabbitmq
+    command: >
+      sh -c "rabbitmq-plugins enable rabbitmq_prometheus &&
+            rabbitmq-server"
+    restart: always
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin123
+      RABBITMQ_DEFAULT_VHOST: /
+    ports:
+      - "5672:5672"   # AMQP порт
+      - "15672:15672" # Web UI порт
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      #- ./config/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf
+    networks:
+      - coffee_network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # ==================== REDIS ====================
+  redis:
+    image: redis:7-alpine
+    container_name: coffee_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - coffee_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis_exporter:
+    image: oliver006/redis_exporter
+    container_name: coffee_redis_exporter
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    ports:
+      - "9121:9121"
+    depends_on:
+      - redis
+    networks:
+      - coffee_network
+
+
+  # ==================== BACKEND (DJANGO) ====================
+  backend:
+    build: ./backend
+    container_name: coffee_backend
+    restart: always
+    command: sh /scripts/init_project.sh
+    volumes:
+      - ./backend/app:/app
+      - backend_static:/app/staticfiles
+      - backend_media:/app/media
+      - backend_logs:/app/logs
+      - ./scripts:/app/scripts
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - DEBUG=True
+      - SECRET_KEY=django-insecure-8_1ls&ozk1%bka#95$g9dfohg*iomi!07#48gg358as-vsntq!
+      - JWT_SECRET_KEY=jwt-secret-key-ararat-2024
+      - POSTGRES_DB=coffee_db
+      - POSTGRES_USER=coffee_user
+      - POSTGRES_PASSWORD=coffee_pass
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CELERY_BROKER_URL=amqp://admin:admin123@rabbitmq:5672//
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+      - FRONTEND_URL=http://localhost:3002
+    networks:
+      - coffee_network
+
+  # ==================== CELERY WORKER ====================
+  celery:
+    build: ./backend
+    container_name: coffee_celery
+    restart: always
+    command: >
+      sh -c "sleep 10 &&
+             celery -A app worker --loglevel=info --concurrency=4"
+    volumes:
+      - ./backend/app:/app
+    depends_on:
+      - rabbitmq
+      - redis
+      - db
+      - backend
+    environment:
+      - DEBUG=True
+      - SECRET_KEY=django-insecure-8_1ls&ozk1%bka#95$g9dfohg*iomi!07#48gg358as-vsntq!
+      - POSTGRES_DB=coffee_db
+      - POSTGRES_USER=coffee_user
+      - POSTGRES_PASSWORD=coffee_pass
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CELERY_BROKER_URL=amqp://admin:admin123@rabbitmq:5672//
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+    networks:
+      - coffee_network
+
+  # ==================== PROMETHEUS ====================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: coffee_prometheus
+    restart: always
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+    networks:
+      - coffee_network
+
+  # ==================== GRAFANA ====================
+  grafana:
+    image: grafana/grafana:latest
+    container_name: coffee_grafana
+    restart: always
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/dashboards:/etc/grafana/provisioning/dashboards
+      - ./monitoring/datasources:/etc/grafana/provisioning/datasources
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - coffee_network
+
+  # ==================== PGADMIN ====================
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: coffee_pgadmin
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@coffee.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    ports:
+      - "5050:80"
+    depends_on:
+      - db
+    networks:
+      - coffee_network
+
+  # ==================== FRONTEND (React) ====================
+  frontend:
+    build: ./frontend
+    container_name: coffee_frontend
+    restart: always
+    ports:
+      - "3002:80"
+    environment:
+      - REACT_APP_API_URL=http://192.168.0.27:8000/api/
+    depends_on:
+      - backend
+    networks:
+      - coffee_network
+
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
+  prometheus_data:
+  grafana_data:
+  pgadmin_data:
+  backend_static:
+  backend_media:
+  backend_logs:
+
+networks:
+  coffee_network:
+    driver: bridge

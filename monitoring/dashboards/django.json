@@ -1,0 +1,55 @@
+{
+    "annotations": {
+      "list": []
+    },
+    "panels": [
+      {
+        "title": "RPS (Requests per second)",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "sum(rate(django_http_requests_total_by_method_total[1m])) by (view, method)",
+            "legendFormat": "{{view}} - {{method}}",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "title": "p95 Request Latency",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(django_http_requests_latency_seconds_by_view_method_bucket[5m])) by (le, view, method))",
+            "legendFormat": "{{view}} - {{method}}",
+            "refId": "B"
+          }
+        ]
+      },
+      {
+        "title": "5xx Errors",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "sum(rate(django_http_requests_total{status=~\"5..\"}[5m])) by (view)",
+            "legendFormat": "{{view}} - {{method}}",
+            "refId": "C"
+          }
+        ]
+      },
+      {
+        "title": "Django Alive",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "up{job=\"django\"}",
+            "legendFormat": "Django",
+            "refId": "C"
+          }
+        ]
+      }
+    ],
+    "schemaVersion": 27,
+    "version": 1,
+    "title": "Django"
+  }
+  

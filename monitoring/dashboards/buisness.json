@@ -1,0 +1,91 @@
+{
+    "id": null,
+    "title": "CoffeeChain Business Metrics",
+    "tags": ["business", "orders"],
+    "timezone": "browser",
+    "schemaVersion": 41,
+    "version": 1,
+    "panels": [
+      {
+        "type": "graph",
+        "title": "Ежемесячная выручка",
+        "lines": true,
+        "linewidth": 2,
+        "points": false,
+        "fill": 1,
+        "targets": [
+          {
+            "format": "time_series",
+            "datasource": "CoffeeDB",
+            "rawSql": "SELECT date_trunc('month', completed_at) AS time, SUM(total_amount) AS value FROM orders WHERE completed_at IS NOT NULL GROUP BY 1 ORDER BY 1",
+            "refId": "A"
+          }
+        ],
+        "gridPos": { "x": 0, "y": 0, "w": 12, "h": 6 }
+      },
+      {
+        "type": "graph",
+        "title": "Количество заказов за месяц",
+        "lines": true,
+        "linewidth": 2,
+        "points": false,
+        "fill": 1,
+        "targets": [
+          {
+            "format": "time_series",
+            "datasource": "CoffeeDB",
+            "rawSql": "SELECT date_trunc('month', completed_at) AS time, COUNT(*) AS value FROM orders WHERE completed_at IS NOT NULL GROUP BY 1 ORDER BY 1",
+            "refId": "B"
+          }
+        ],
+        "gridPos": { "x": 12, "y": 0, "w": 12, "h": 6 }
+      },
+      { 
+        "type": "barchart", 
+        "title": "Средний чек за заказ по магазинам", 
+        "targets": [ 
+            { 
+                "format": "time_series", 
+                "datasource": "CoffeeDB", 
+                "rawSql": "SELECT date_trunc('day', o.completed_at) AS time, cs.name AS metric, AVG(o.total_amount) AS value FROM orders o JOIN coffee_shops cs ON cs.id = o.coffee_shop_id WHERE o.completed_at IS NOT NULL GROUP BY 1, 2 ORDER BY 1; ", 
+                "refId": "C" 
+            } 
+        ], 
+        "options": {
+          "orientation": "vertical",
+          "showValue": "never",
+          "stacking": "none"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "unit": "currency:RUB",
+            "custom": {
+              "drawStyle": "bars",
+              "barAlignment": 0,
+              "lineWidth": 0,
+              "fillOpacity": 80
+            }
+          }
+        },
+        "gridPos": { "x": 0, "y": 6, "w": 12, "h": 6 }
+    },
+      {
+        "type": "graph",
+        "title": "Остатки по продуктам",
+        "lines": true,
+        "linewidth": 2,
+        "points": false,
+        "fill": 1,
+        "targets": [
+          {
+            "format": "time_series",
+            "datasource": "CoffeeDB",
+            "rawSql": "SELECT updated_at AS time, product_name, SUM(quantity_available) AS value FROM stocks GROUP BY 1,2 ORDER BY 1",
+            "refId": "D"
+          }
+        ],
+        "gridPos": { "x": 12, "y": 6, "w": 12, "h": 6 }
+      }
+    ]
+  }
+  

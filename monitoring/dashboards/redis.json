@@ -1,0 +1,49 @@
+{
+    "annotations": {
+      "list": []
+    },
+    "panels": [
+      {
+        "title": "Used Memory",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "redis_memory_used_bytes",
+            "legendFormat": "used memory",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "title": "Evicted Keys",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(redis_evicted_keys_total[5m])",
+            "legendFormat": "evictions",
+            "refId": "B"
+          }
+        ]
+      },
+      {
+        "title": "Cache Hits / Misses",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(redis_keyspace_hits_total[5m])",
+            "legendFormat": "hits",
+            "refId": "C"
+          },
+          {
+            "expr": "rate(redis_keyspace_misses_total[5m])",
+            "legendFormat": "misses",
+            "refId": "D"
+          }
+        ]
+      }
+    ],
+    "schemaVersion": 27,
+    "version": 1,
+    "title": "Redis"
+  }
+  

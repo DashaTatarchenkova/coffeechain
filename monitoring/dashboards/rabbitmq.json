@@ -1,0 +1,44 @@
+{
+    "annotations": {
+      "list": []
+    },
+    "panels": [
+      {
+        "title": "Queue Depth",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rabbitmq_queue_messages",
+            "legendFormat": "{{queue}}",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "title": "Messages Published",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(rabbitmq_channel_messages_published_total[1m])",
+            "legendFormat": "{{queue}}",
+            "refId": "B"
+          }
+        ]
+      },
+      {
+        "title": "Messages Unacked",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rabbitmq_queue_messages_unacknowledged",
+            "legendFormat": "{{queue}}",
+            "refId": "C"
+          }
+        ]
+      }
+    ],
+    "schemaVersion": 27,
+    "version": 1,
+    "title": "RabbitMQ"
+  }
+  

@@ -1,0 +1,55 @@
+{
+    "annotations": {
+      "list": []
+    },
+    "panels": [
+      {
+        "title": "Active Connections",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "pg_stat_activity_count",
+            "legendFormat": "connections",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "title": "Slow Queries (per sec)",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(pg_stat_statements_calls[1m])",
+            "legendFormat": "slow queries",
+            "refId": "B"
+          }
+        ]
+      },
+      {
+        "title": "Cache Hit Ratio",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "pg_stat_database_blks_hit / (pg_stat_database_blks_hit + pg_stat_database_blks_read)",
+            "legendFormat": "hit ratio",
+            "refId": "C"
+          }
+        ]
+      },
+      {
+        "title": "PostgresSQL Alive",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "up{job=\"postgres\"}",
+            "legendFormat": "PostgresSQL",
+            "refId": "C"
+          }
+        ]
+      }
+    ],
+    "schemaVersion": 27,
+    "version": 1,
+    "title": "PostgreSQL"
+  }
+  
